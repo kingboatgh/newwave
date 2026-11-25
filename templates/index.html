@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="max-w-7xl mx-auto px-6 pb-12">
+
+    <!-- Header Section -->
+    <header class="mb-12 fade-in section-delay-1">
+        <h1 class="text-5xl md:text-6xl font-bold tracking-tight mb-4">NewWave</h1>
+        <p class="text-[var(--muted)] text-lg max-w-2xl">Your modern streaming companion</p>
+    </header>
+
+    <!-- Trending Section -->
+    <section class="mb-16 fade-in section-delay-2">
+        <div class="flex items-center justify-between mb-6">
+            <h2 class="text-3xl font-semibold">Trending This Week</h2>
+            <a href="/trending" class="text-[var(--accent)] hover:underline">See all</a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {% for media in popular_media %}
+            <div class="card fade-in section-delay-3">
+                <a href="{{ url_for('movies.details', media_type=media.media_type, tmdb_id=media.id) }}" class="group">
+                    <img src="{{ media.image_url }}{{ media.poster_path or '' }}"
+                         alt="{{ media.title or media.name }}"
+                         class="poster"
+                         onerror="this.src='https://via.placeholder.com/300x450?text=No+Poster'">
+                    <div class="p-3">
+                        <p class="text-sm text-[var(--muted)] truncate">{{ media.title or media.name }}</p>
+                    </div>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- Search Results (shown when searching) -->
+    {% if search_results %}
+    <section class="mb-16 fade-in section-delay-3">
+        <div class="max-w-2xl fade-in section-delay-4">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-3xl font-semibold">Search Results for "{{ query }}"</h2>
+                <span class="text-[var(--muted)] text-sm">{{ total_pages }} total pages, {{ current_page }} current</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {% for result in search_results %}
+                <div class="card fade-in section-delay-3">
+                    <a href="{{ url_for('movies.details', media_type=result.media_type, tmdb_id=result.id) }}" class="group">
+                        <img src="{{ tmdb_image_base_url }}/w500{{ result.poster_path or '' }}"
+                             alt="{{ result.title or result.name }}"
+                             class="poster"
+                             onerror="this.src='https://via.placeholder.com/300x450?text=No+Poster'">
+                        <div class="p-3">
+                            <p class="text-sm text-[var(--muted)] truncate">{{ result.title or result.name }}</p>
+                        </div>
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Search Form -->
+    <section class="mb-16 fade-in section-delay-3">
+        <div class="max-w-2xl fade-in section-delay-4">
+            <form action="/search" method="GET" class="space-y-4">
+                <div>
+                    <label for="search-query" class="block text-sm font-medium mb-2">Search</label>
+                    <input type="text" id="search-query" name="q" placeholder="Title, actor, or genre..."
+                           class="search-input" required>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Media Type</label>
+                        <select name="type" class="search-input py-2 px-3 rounded border border-[var(--border)] bg-[var(--bg-secondary)] focus:outline-none focus:border-[var(--accent)]">
+                            <option value="movie" {% if not request.args.get('type') or request.args.get('type') == 'movie' %}selected{% endif %}>Movies</option>
+                            <option value="tv" {% if request.args.get('type') == 'tv' %}selected{% endif %}>TV Shows</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Genre</label>
+                        <select name="genre_id" class="search-input py-2 px-3 rounded border border-[var(--border)] bg-[var(--bg-secondary)] focus:outline-none focus:border-[var(--accent)]">
+                            <option value="">All Genres</option>
+                            {% for genre in ['Action', 'Comedy', 'Drama', 'Horror', 'Sci-Fi', 'Romance', 'Documentary'] %}
+                            <option value="{{ loop.index0 }}">{{ genre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Year</label>
+                        <input type="number" name="year" placeholder="e.g. 2024" class="search-input py-2 px-3 rounded">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Min. Rating</label>
+                        <input type="number" name="vote_average_gte" min="0" max="10" step="0.5" placeholder="e.g. 7.5" class="search-input py-2 px-3 rounded">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Page</label>
+                        <input type="number" name="page" value="1" min="1" class="search-input py-2 px-3 rounded">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-primary w-full">Search</button>
+            </form>
+        </div>
+    </section>
+
+</div>
+{% endblock %}

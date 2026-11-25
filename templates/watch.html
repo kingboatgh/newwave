@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="max-w-7xl mx-auto px-6 pb-12">
+
+    <!-- Back button -->
+    <a href="{{ url_for('movies.details', media_type=media.media_type, tmdb_id=media.tmdb_id) }}"
+       class="inline-flex items-center gap-2 text-[var(--muted)] hover:text-[var(--fg)] transition-colors mb-6">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+        Back to Details
+    </a>
+
+    {% if error %}
+    <div class="bg-red-500/20 border border-red-500 text-red-500 px-4 py-3 rounded-lg mb-6">
+        {{ error }}
+    </div>
+    {% endif %}
+
+    <!-- Media Header -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8 fade-in section-delay-1">
+
+        <!-- Poster -->
+        <div class="lg:col-span-1">
+            <img src="{{ tmdb_image_base_url }}/w500{{ media.poster_path }}"
+                 alt="{{ media.title }}"
+                 class="w-full rounded-lg shadow-2xl"
+                 onerror="this.src='https://via.placeholder.com/400x600?text=No+Poster'">
+        </div>
+
+        <!-- Info -->
+        <div class="lg:col-span-2">
+            <div class="flex items-center gap-4 mb-4">
+                <h1 class="text-4xl font-bold">{{ media.title }}</h1>
+                <span class="bg-[var(--accent)]/20 text-[var(--accent)] px-3 py-1 rounded-full text-sm font-medium">
+                    {{ media.media_type | capitalize }}
+                </span>
+            </div>
+
+            <div class="flex items-center gap-6 mb-4 text-[var(--muted)]">
+                <span class="flex items-center gap-1">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                    </svg>
+                    {{ media.vote_average | round(1) }}/10
+                </span>
+                <span>{{ media.release_date }}</span>
+                {% if media.imdb_id %}
+                <a href="https://www.imdb.com/title/{{ media.imdb_id }}/"
+                   target="_blank"
+                   class="text-[var(--accent)] hover:underline">
+                    IMDb
+                </a>
+                {% endif %}
+            </div>
+
+            <p class="text-[var(--muted)] leading-relaxed mb-6">{{ media.overview or 'No overview available.' }}</p>
+        </div>
+    </div>
+
+    <!-- Streaming Servers Section -->
+    <div class="fade-in section-delay-2">
+        <h2 class="text-2xl font-semibold mb-6">Available Streaming Servers</h2>
+
+        {% if streams %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+            {% for stream in streams %}
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 hover:border-[var(--accent)] transition-colors">
+                <div class="flex items-center justify-between mb-2">
+                    <h3 class="font-medium">{{ stream.name }}</h3>
+                    {% if stream.quality %}
+                    <span class="bg-green-500/20 text-green-400 text-xs px-2 py-1 rounded-full">{{ stream.quality }}</span>
+                    {% endif %}
+                </div>
+                <p class="text-sm text-[var(--muted)] mb-3">{{ stream.server | capitalize }} Server</p>
+
+                {% if stream.type == 'embed' %}
+                <!-- Embed Player -->
+                <div class="relative bg-black/20 rounded-lg overflow-hidden">
+                    <iframe
+                        src="{{ stream.url }}"
+                        class="w-full aspect-video"
+                        frameborder="0"
+                        allowfullscreen
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        referrerpolicy="no-referrer">
+                    </iframe>
+                </div>
+                {% else %}
+                <!-- Direct Link Button -->
+                <a href="{{ stream.url }}"
+                   target="_blank"
+                   class="w-full inline-flex items-center justify-center gap-2 bg-[var(--accent)] text-white px-4 py-2 rounded-lg font-medium hover:bg-[var(--accent)]/90 transition-colors">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M8 5v14l11-7z"/>
+                    </svg>
+                    Watch on {{ stream.name }}
+                </a>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+
+        {% else %}
+        <div class="bg-yellow-500/20 border border-yellow-500 text-yellow-500 px-4 py-3 rounded-lg">
+            <p class="font-medium">No streaming servers found</p>
+            <p class="text-sm mt-1">Try again later or check back for available sources.</p>
+        </div>
+
+        <!-- Fallback to popular streaming services -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4">
+                <h3 class="font-medium mb-2">VidSrc</h3>
+                <p class="text-sm text-[var(--muted)] mb-3">High-quality streaming</p>
+                <a href="https://vidsrc.xyz/embed/movie/{{ media.tmdb_id }}"
+                   target="_blank"
+                   class="w-full inline-flex items-center justify-center gap-2 bg-[var(--accent)] text-white px-4 py-2 rounded-lg font-medium hover:bg-[var(--accent)]/90 transition-colors">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M8 5v14l11-7z"/>
+                    </svg>
+                    Try VidSrc
+                </a>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4">
+                <h3 class="font-medium mb-2">2Embed</h3>
+                <p class="text-sm text-[var(--muted)] mb-3">Multi-source streaming</p>
+                <a href="https://www.2embed.to/embed/{{ media.tmdb_id }}?z={{ media.imdb_id | replace('tt', '') if media.imdb_id else '' }}"
+                   target="_blank"
+                   class="w-full inline-flex items-center justify-center gap-2 bg-[var(--accent)] text-white px-4 py-2 rounded-lg font-medium hover:bg-[var(--accent)]/90 transition-colors">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M8 5v14l11-7z"/>
+                    </svg>
+                    Try 2Embed
+                </a>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4">
+                <h3 class="font-medium mb-2">FlixHQ</h3>
+                <p class="text-sm text-[var(--muted)] mb-3">Movies & TV Shows</p>
+                <a href="https://flixhq.to/movie/watch-{{ media.tmdb_id }}"
+                   target="_blank"
+                   class="w-full inline-flex items-center justify-center gap-2 bg-[var(--accent)] text-white px-4 py-2 rounded-lg font-medium hover:bg-[var(--accent)]/90 transition-colors">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M8 5v14l11-7z"/>
+                    </svg>
+                    Try FlixHQ
+                </a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Alternative Search Section -->
+    <div class="mt-12 fade-in section-delay-3">
+        <h2 class="text-2xl font-semibold mb-6">Can't find a working stream?</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <a href="https://www.google.com/search?q={{ media.title | replace(' ', '+') }}+watch+online+free"
+               target="_blank"
+               class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 hover:border-[var(--accent)] transition-colors">
+                <div class="flex items-center gap-3">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M21.822 7.431A1 1 0 0 0 21 7H7.333L6.179 4.23A1.994 1.994 0 0 0 4.333 3H2v2h2.333l4.744 11.385A1 1 0 0 0 10 17h8a1 1 0 0 0 .931-.648L21.98 8.283a1 1 0 0 0-.158-.852zM10 5H21v2H10V5z"/>
+                    </svg>
+                    <div>
+                        <h3 class="font-medium">Search on Google</h3>
+                        <p class="text-sm text-[var(--muted)]">Find streaming sources online</p>
+                    </div>
+                </div>
+            </a>
+            <a href="https://www.justwatch.com/us/search?q={{ media.title | replace(' ', '%20') }}"
+               target="_blank"
+               class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 hover:border-[var(--accent)] transition-colors">
+                <div class="flex items-center gap-3">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                    </svg>
+                    <div>
+                        <h3 class="font-medium">Check JustWatch</h3>
+                        <p class="text-sm text-[var(--muted)]">See where it's streaming</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+// Auto-resize iframes to fit content
+function resizeIframes() {
+    const iframes = document.querySelectorAll('iframe');
+    iframes.forEach(iframe => {
+        iframe.style.height = iframe.offsetWidth * 0.5625 + 'px'; // 16:9 aspect ratio
+    });
+}
+
+// Resize on load and window resize
+window.addEventListener('load', resizeIframes);
+window.addEventListener('resize', resizeIframes);
+
+// Handle iframe errors
+document.querySelectorAll('iframe').forEach(iframe => {
+    iframe.onerror = function() {
+        this.style.display = 'none';
+        const fallback = document.createElement('div');
+        fallback.className = 'bg-red-500/20 text-red-500 p-4 rounded-lg text-center';
+        fallback.textContent = 'Stream unavailable. Try another server.';
+        this.parentNode.appendChild(fallback);
+    };
+});
+</script>
+{% endblock %}
