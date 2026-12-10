@@ -1,5 +1,7 @@
 import os
-from flask import Blueprint, render_template, request, jsonify
+from flask import Blueprint, render_template, request
+
+import requests
 
 movies_blueprint = Blueprint('movies', __name__)
 
@@ -15,30 +17,38 @@ def _get_tmdb_api_key():
 def index():
     """Home page - show popular movies and TV shows."""
     api_key = _get_tmdb_api_key()
-
     if not api_key:
         return render_template('index.html', error="Please set TMDB_API_KEY in .env",
-                             tmdb_image_base_url=TMDB_IMAGE_BASE_URL)
+                               tmdb_image_base_url=TMDB_IMAGE_BASE_URL, popular_media=[])
 
-    params = {'api_key': api_key}
+    params = {'api_key': api_key, 'language': 'en-US'}
+    popular_movies = []
+    popular_tv = []
+    try:
+        movies_response = requests.get(f"{TMDB_API_URL}/trending/movie/week", params=params, timeout=10)
+        popular_movies = movies_response.json().get('results', []) if movies_response.status_code == 200 else []
+        for movie in popular_movies:
+            movie['media_type'] = 'movie'
+            movie['image_url'] = f"{TMDB_IMAGE_BASE_URL}/w500"
 
-    # Fetch trending movies and TV shows
-    import requests
-
-    movies_response = requests.get(f"{TMDB_API_URL}/trending/movie/week", params=params)
-    popular_movies = movies_response.json().get('results', []) if movies_response.status_code == 200 else []
-    for movie in popular_movies:
-        movie['media_type'] = 'movie'
-        movie['image_url'] = f"{TMDB_IMAGE_BASE_URL}/w500"
-
-    tv_response = requests.get(f"{TMDB_API_URL}/trending/tv/week", params=params)
-    popular_tv = tv_response.json().get('results', []) if tv_response.status_code == 200 else []
-    for show in popular_tv:
-        show['media_type'] = 'tv'
-        show['image_url'] = f"{TMDB_IMAGE_BASE_URL}/w500"
+        tv_response = requests.get(f"{TMDB_API_URL}/trending/tv/week", params=params, timeout=10)
+        popular_tv = tv_response.json().get('results', []) if tv_response.status_code == 200 else []
+        for show in popular_tv:
+            show['media_type'] = 'tv'
+            show['image_url'] = f"{TMDB_IMAGE_BASE_URL}/w500"
+    except requests.RequestException:
+        return render_template("index.html", error="Could not reach TMDB. Check your connection/API key.",
+                               tmdb_image_base_url=TMDB_IMAGE_BASE_URL, popular_media=[])
 
     return render_template("index.html", popular_media=popular_movies + popular_tv,
-                         tmdb_image_base_url=TMDB_IMAGE_BASE_URL)
+                           tmdb_image_base_url=TMDB_IMAGE_BASE_URL)
+
+
+@movies_blueprint.route('/trending')
+def trending():
+    """Trending page (same as home)."""
+    return index()
+
 
 @movies_blueprint.route('/search')
 def search():
@@ -56,8 +66,6 @@ def search():
     genre_id = request.args.get('genre_id')
     year = request.args.get('year')
     vote_average_gte = request.args.get('vote_average_gte')
-
-    import requests
 
     params = {'api_key': api_key, 'query': query, 'page': page}
     if genre_id:
@@ -91,8 +99,6 @@ def details(media_type, tmdb_id):
     if not api_key:
         return render_template('details.html', error="API key not configured",
                              tmdb_image_base_url=TMDB_IMAGE_BASE_URL)
-
-    import requests
 
     params = {'api_key': api_key, 'language': 'en-US'}
     external_ids_params = {'api_key': api_key}

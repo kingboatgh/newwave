@@ -1,113 +1,139 @@
 {% extends "base.html" %}
+{% block title %}NewWave - Watch Movies & TV{% endblock %}
 
 {% block content %}
+{% set featured = (popular_media[0] if popular_media else None) %}
+<section class="relative -mt-8 mb-10 overflow-hidden border-b border-[var(--border)]">
+    <div class="absolute inset-0">
+        {% if featured and featured.backdrop_path %}
+        <img src="https://image.tmdb.org/t/p/w1280{{ featured.backdrop_path }}" alt="" class="w-full h-full object-cover opacity-25" style="filter: saturate(0.8);">
+        {% endif %}
+        <div class="absolute inset-0" style="background:
+            linear-gradient(90deg, rgba(9,9,15,0.96) 0%, rgba(9,9,15,0.78) 45%, rgba(9,9,15,0.45) 100%),
+            linear-gradient(180deg, rgba(9,9,15,0.2) 0%, rgba(9,9,15,0.95) 100%);"></div>
+    </div>
 
-<div class="max-w-7xl mx-auto px-6 pb-12">
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-24 lg:py-28" style="color:#f5f5f7;">
+        <div class="max-w-2xl">
+            <p class="text-sm font-semibold tracking-[0.18em] uppercase mb-4" style="color:#ff4da8;">NewWave</p>
+            <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.02] mb-5" style="color:#ffffff;">
+                Movies, TV shows,<br class="hidden sm:block"> ready to stream.
+            </h1>
+            <p class="text-base sm:text-lg max-w-xl mb-8" style="color:#cfcfe0;">
+                Discover what’s trending and jump straight into a working server.
+            </p>
 
-    <!-- Header Section -->
-    <header class="mb-12 fade-in section-delay-1">
-        <h1 class="text-5xl md:text-6xl font-bold tracking-tight mb-4">NewWave</h1>
-        <p class="text-[var(--muted)] text-lg max-w-2xl">Your modern streaming companion</p>
-    </header>
-
-    <!-- Trending Section -->
-    <section class="mb-16 fade-in section-delay-2">
-        <div class="flex items-center justify-between mb-6">
-            <h2 class="text-3xl font-semibold">Trending This Week</h2>
-            <a href="/trending" class="text-[var(--accent)] hover:underline">See all</a>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {% for media in popular_media %}
-            <div class="card fade-in section-delay-3">
-                <a href="{{ url_for('movies.details', media_type=media.media_type, tmdb_id=media.id) }}" class="group">
-                    <img src="{{ media.image_url }}{{ media.poster_path or '' }}"
-                         alt="{{ media.title or media.name }}"
-                         class="poster"
-                         onerror="this.src='https://via.placeholder.com/300x450?text=No+Poster'">
-                    <div class="p-3">
-                        <p class="text-sm text-[var(--muted)] truncate">{{ media.title or media.name }}</p>
-                    </div>
-                </a>
-            </div>
-            {% endfor %}
-        </div>
-    </section>
-
-    <!-- Search Results (shown when searching) -->
-    {% if search_results %}
-    <section class="mb-16 fade-in section-delay-3">
-        <div class="max-w-2xl fade-in section-delay-4">
-            <div class="flex items-center justify-between mb-4">
-                <h2 class="text-3xl font-semibold">Search Results for "{{ query }}"</h2>
-                <span class="text-[var(--muted)] text-sm">{{ total_pages }} total pages, {{ current_page }} current</span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {% for result in search_results %}
-                <div class="card fade-in section-delay-3">
-                    <a href="{{ url_for('movies.details', media_type=result.media_type, tmdb_id=result.id) }}" class="group">
-                        <img src="{{ tmdb_image_base_url }}/w500{{ result.poster_path or '' }}"
-                             alt="{{ result.title or result.name }}"
-                             class="poster"
-                             onerror="this.src='https://via.placeholder.com/300x450?text=No+Poster'">
-                        <div class="p-3">
-                            <p class="text-sm text-[var(--muted)] truncate">{{ result.title or result.name }}</p>
-                        </div>
-                    </a>
+            <form action="/search" method="GET" class="flex flex-col sm:flex-row gap-3 max-w-xl">
+                <div class="relative flex-1">
+                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    </span>
+                    <input type="text" name="q" placeholder="Search for a movie or TV show"
+                           class="search-input w-full" style="padding-left:44px; height:52px; border-radius:14px;"
+                           value="{{ request.args.get('q','') }}">
+                    <input type="hidden" name="type" value="{{ request.args.get('type','movie') }}">
                 </div>
-                {% endfor %}
+                <button type="submit" class="btn-primary justify-center" style="height:52px; padding-left:28px; padding-right:28px; border-radius:14px;">
+                    Search
+                </button>
+            </form>
+
+            <div class="mt-5 flex items-center gap-4 text-sm" style="color:#b8b8ca;">
+                <span>Popular now:</span>
+                <div class="flex gap-3 overflow-x-auto whitespace-nowrap">
+                    <a href="/search?type=movie" class="hover:text-white transition-colors">Movies</a>
+                    <span style="color:rgba(255,255,255,0.25)">|</span>
+                    <a href="/search?type=tv" class="hover:text-white transition-colors">TV Shows</a>
+                </div>
             </div>
+        </div>
+    </div>
+</section>
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6">
+
+    {% if error %}
+    <div class="mb-8 p-4 rounded-xl border border-red-500/30 bg-red-500/10 text-red-200">
+        <p class="font-medium">Something went wrong</p>
+        <p class="text-sm opacity-90 mt-1">{{ error }}</p>
+    </div>
+    {% endif %}
+
+    {% if search_results %}
+    <section class="mb-14">
+        <div class="flex items-end justify-between mb-6 gap-3 flex-wrap">
+            <div>
+                <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Results</h2>
+                <p class="text-[var(--muted)] mt-1">"{{ query }}" · Page {{ current_page }} of {{ total_pages }}</p>
+            </div>
+            <a href="/" class="text-sm text-[var(--muted)] hover:text-[var(--fg)] transition-colors">Clear search</a>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-4 gap-y-8">
+            {% for result in search_results %}
+            <a href="{{ url_for('movies.details', media_type=result.media_type, tmdb_id=result.id) }}" class="group block">
+                <div class="poster-wrap rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)]">
+                    <img src="{{ result.image_url }}{{ result.poster_path or '' }}"
+                         alt="{{ result.title or result.name }}"
+                         class="poster"
+                         loading="lazy"
+                         onerror="this.src='https://via.placeholder.com/400x600/1a1a24/9a9ab0?text=No+Poster'; this.onerror=null;">
+                    <div class="poster-overlay"></div>
+                    {% if result.vote_average %}
+                    <div class="rating-badge">★ {{ result.vote_average | round(1) }}</div>
+                    {% endif %}
+                </div>
+                <div class="pt-3">
+                    <p class="font-medium text-sm leading-snug line-clamp-2 group-hover:text-white transition-colors">{{ result.title or result.name }}</p>
+                    <p class="meta-line mt-1">
+                        {% if result.release_date %}{{ result.release_date[:4] }}{% elif result.first_air_date %}{{ result.first_air_date[:4] }}{% else %}{{ result.media_type | upper }}{% endif %}
+                    </p>
+                </div>
+            </a>
+            {% endfor %}
         </div>
     </section>
     {% endif %}
 
-    <!-- Search Form -->
-    <section class="mb-16 fade-in section-delay-3">
-        <div class="max-w-2xl fade-in section-delay-4">
-            <form action="/search" method="GET" class="space-y-4">
-                <div>
-                    <label for="search-query" class="block text-sm font-medium mb-2">Search</label>
-                    <input type="text" id="search-query" name="q" placeholder="Title, actor, or genre..."
-                           class="search-input" required>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Media Type</label>
-                        <select name="type" class="search-input py-2 px-3 rounded border border-[var(--border)] bg-[var(--bg-secondary)] focus:outline-none focus:border-[var(--accent)]">
-                            <option value="movie" {% if not request.args.get('type') or request.args.get('type') == 'movie' %}selected{% endif %}>Movies</option>
-                            <option value="tv" {% if request.args.get('type') == 'tv' %}selected{% endif %}>TV Shows</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Genre</label>
-                        <select name="genre_id" class="search-input py-2 px-3 rounded border border-[var(--border)] bg-[var(--bg-secondary)] focus:outline-none focus:border-[var(--accent)]">
-                            <option value="">All Genres</option>
-                            {% for genre in ['Action', 'Comedy', 'Drama', 'Horror', 'Sci-Fi', 'Romance', 'Documentary'] %}
-                            <option value="{{ loop.index0 }}">{{ genre }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-3 gap-2">
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Year</label>
-                        <input type="number" name="year" placeholder="e.g. 2024" class="search-input py-2 px-3 rounded">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Min. Rating</label>
-                        <input type="number" name="vote_average_gte" min="0" max="10" step="0.5" placeholder="e.g. 7.5" class="search-input py-2 px-3 rounded">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Page</label>
-                        <input type="number" name="page" value="1" min="1" class="search-input py-2 px-3 rounded">
-                    </div>
-                </div>
-
-                <button type="submit" class="btn-primary w-full">Search</button>
-            </form>
+    <section class="mb-10">
+        <div class="flex items-end justify-between mb-6 gap-3">
+            <div>
+                <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Trending Now</h2>
+                <p class="text-[var(--muted)] mt-1">Movies and TV shows everyone’s watching this week.</p>
+            </div>
         </div>
+
+        {% if popular_media %}
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-4 gap-y-8">
+            {% for media in popular_media %}
+            <a href="{{ url_for('movies.details', media_type=media.media_type, tmdb_id=media.id) }}" class="group block">
+                <div class="poster-wrap rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)]">
+                    <img src="{{ media.image_url }}{{ media.poster_path or '' }}"
+                         alt="{{ media.title or media.name }}"
+                         class="poster"
+                         loading="lazy"
+                         onerror="this.src='https://via.placeholder.com/400x600/1a1a24/9a9ab0?text=No+Poster'; this.onerror=null;">
+                    <div class="poster-overlay"></div>
+                    {% if media.vote_average %}
+                    <div class="rating-badge">★ {{ media.vote_average | round(1) }}</div>
+                    {% endif %}
+                </div>
+                <div class="pt-3">
+                    <p class="font-medium text-sm leading-snug line-clamp-2 group-hover:text-white transition-colors">{{ media.title or media.name }}</p>
+                    <p class="meta-line mt-1">
+                        {{ 'Movie' if media.media_type == 'movie' else 'TV' }}
+                        {% if media.release_date %} · {{ media.release_date[:4] }}{% elif media.first_air_date %} · {{ media.first_air_date[:4] }}{% endif %}
+                    </p>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="panel p-10 text-center">
+            <p class="text-lg font-semibold mb-2">No titles to show yet</p>
+            <p class="text-[var(--muted)] text-sm">Add your TMDB API key in <code class="px-1.5 py-0.5 rounded bg-[var(--bg-secondary)] border border-[var(--border)]">.env</code>, then restart the app.</p>
+        </div>
+        {% endif %}
     </section>
 
 </div>

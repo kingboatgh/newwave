@@ -1,362 +1,231 @@
 import os
-from flask import Blueprint, render_template, request, jsonify, redirect, url_for
+from flask import Blueprint, render_template, request, jsonify
 import requests
+
+from src.blueprints.movies import TMDB_API_URL, TMDB_IMAGE_BASE_URL
 
 streaming_blueprint = Blueprint('streaming', __name__)
 
-# Streaming Servers Configuration
-# These are popular movie/TV streaming APIs and scrapers
-STREAMING_SERVERS = {
-    'multi': {
-        'name': 'Multi-Server Finder',
-        'api': 'https://api.consumet.org',
-        'enabled': True,
-        'type': 'api'
+# Curated embed providers (tested/known patterns). These are third-party embeds.
+# Movie patterns use {tmdb_id} and/or {imdb_id}. TV patterns also use {season}/{episode}.
+STREAMING_SERVERS = [
+    {
+        'id': 'vidsrc_to',
+        'name': 'VidSrc.to',
+        'type': 'embed',
+        'movie': 'https://vidsrc.to/embed/movie/{tmdb_id}',
+        'tv': 'https://vidsrc.to/embed/tv/{tmdb_id}/{season}/{episode}',
     },
-    'fmovies': {
-        'name': 'FMovies',
-        'api': 'https://api.consumet.org/movies/fmovies',
-        'enabled': True,
-        'type': 'api'
+    {
+        'id': 'vidsrc_embed_ru',
+        'name': 'VidSrc Embed (RU)',
+        'type': 'embed',
+        'movie': 'https://vidsrc-embed.ru/embed/movie/{tmdb_id}',
+        'tv': 'https://vidsrc-embed.ru/embed/tv/{tmdb_id}-{season}-{episode}',
     },
-    'gogoanime': {
-        'name': 'GogoAnime',
-        'api': 'https://api.consumet.org/anime/gogoanime',
-        'enabled': True,
-        'type': 'api'
+    {
+        'id': 'vidsrc_me',
+        'name': 'VidSrc.me',
+        'type': 'embed',
+        'movie': 'https://vidsrc.net/embed/movie?tmdb={tmdb_id}',
+        'tv': 'https://vidsrc.net/embed/tv?tmdb={tmdb_id}&season={season}&episode={episode}',
     },
-    'zoro': {
-        'name': 'Zoro',
-        'api': 'https://api.consumet.org/anime/zoro',
-        'enabled': True,
-        'type': 'api'
+    {
+        'id': 'videasy',
+        'name': 'Videasy',
+        'type': 'embed',
+        'movie': 'https://player.videasy.net/movie/{tmdb_id}',
+        'tv': 'https://player.videasy.net/tv/{tmdb_id}/{season}/{episode}',
     },
-    'crunchyroll': {
-        'name': 'Crunchyroll',
-        'api': 'https://api.consumet.org/anime/crunchyroll',
-        'enabled': True,
-        'type': 'api'
-    },
-    'flixhq': {
-        'name': 'FlixHQ',
-        'api': 'https://api.consumet.org/movies/flixhq',
-        'enabled': True,
-        'type': 'api'
-    },
-    'vidcloud': {
-        'name': 'VidCloud',
-        'api': 'https://api.consumet.org/movies/vidcloud',
-        'enabled': True,
-        'type': 'api'
-    },
-    'vidsrc': {
-        'name': 'VidSrc',
-        'api': 'https://vidsrc.xyz',
-        'enabled': True,
-        'type': 'embed'
-    },
-    'smashystream': {
-        'name': 'SmashyStream',
-        'api': 'https://api.smashystream.com',
-        'enabled': True,
-        'type': 'api'
-    },
-    '2embed': {
+    {
+        'id': '2embed_cc',
         'name': '2Embed',
-        'api': 'https://www.2embed.to',
-        'enabled': True,
-        'type': 'embed'
-    }
-}
+        'type': 'embed',
+        'movie': 'https://www.2embed.cc/embed/{tmdb_id}',
+        'tv': 'https://www.2embed.cc/embedtv/{tmdb_id}&s={season}&e={episode}',
+    },
+    {
+        'id': 'multiembed',
+        'name': 'MultiEmbed',
+        'type': 'embed',
+        'movie': 'https://multiembed.mov/?video_id={tmdb_id}&tmdb=1',
+        'tv': 'https://multiembed.mov/?video_id={tmdb_id}&tmdb=1&s={season}&e={episode}',
+    },
+    {
+        'id': 'autoembed',
+        'name': 'AutoEmbed',
+        'type': 'embed',
+        'movie': 'https://player.autoembed.cc/embed/movie/{tmdb_id}',
+        'tv': 'https://player.autoembed.cc/embed/tv/{tmdb_id}/{season}/{episode}',
+    },
+]
 
-# Consumet API base URL
-CONSUMET_API = 'https://api.consumet.org'
+
+def _get_tmdb_api_key():
+    return os.environ.get('TMDB_API_KEY')
+
+
+def _fetch_tmdb_media(media_type, tmdb_id):
+    """Fetch basic TMDB details + external ids. Returns (media_info, error)."""
+    api_key = _get_tmdb_api_key()
+    if not api_key:
+        return None, "TMDB_API_KEY is not configured. Add it to your .env file."
+
+    if media_type not in ('movie', 'tv'):
+        return None, "Unsupported media type."
+
+    try:
+        params = {'api_key': api_key, 'language': 'en-US'}
+        details_url = f"{TMDB_API_URL}/{media_type}/{tmdb_id}"
+        resp = requests.get(details_url, params=params, timeout=10)
+        if resp.status_code != 200:
+            return None, "Media not found."
+
+        data = resp.json()
+        media_info = {
+            'tmdb_id': tmdb_id,
+            'media_type': media_type,
+            'title': data.get('title') if media_type == 'movie' else data.get('name'),
+            'poster_path': data.get('poster_path'),
+            'backdrop_path': data.get('backdrop_path'),
+            'overview': data.get('overview'),
+            'release_date': data.get('release_date') if media_type == 'movie' else data.get('first_air_date'),
+            'vote_average': data.get('vote_average'),
+            'imdb_id': None,
+            'seasons': [],
+        }
+
+        # External IDs (IMDb)
+        ext_url = f"{TMDB_API_URL}/{media_type}/{tmdb_id}/external_ids"
+        ext_resp = requests.get(ext_url, params={'api_key': api_key}, timeout=10)
+        if ext_resp.status_code == 200:
+            media_info['imdb_id'] = ext_resp.json().get('imdb_id')
+
+        # TV seasons (filter specials/empty)
+        if media_type == 'tv':
+            seasons = data.get('seasons', []) or []
+            media_info['seasons'] = [
+                s for s in seasons
+                if s.get('season_number', 0) > 0 and s.get('episode_count', 0) > 0
+            ]
+        return media_info, None
+    except requests.RequestException as e:
+        return None, f"Could not reach TMDB: {e}"
+
+
+def _build_streams(media_info, season=1, episode=1):
+    """Build embed stream list for the given media."""
+    streams = []
+    imdb_id = (media_info.get('imdb_id') or '').replace('tt', '')
+    ctx = {
+        'tmdb_id': media_info['tmdb_id'],
+        'imdb_id': imdb_id,
+        'season': season,
+        'episode': episode,
+    }
+    for server in STREAMING_SERVERS:
+        pattern = server.get(media_info['media_type'])
+        if not pattern:
+            continue
+        url = pattern.format(**ctx)
+        streams.append({
+            'server': server['id'],
+            'name': server['name'],
+            'url': url,
+            'quality': 'HD',
+            'type': 'embed',
+        })
+    return streams
+
+
+def _parse_int(value, default, min_value=1, max_value=10000):
+    try:
+        num = int(value)
+    except (TypeError, ValueError):
+        return default
+    return max(min_value, min(max_value, num))
+
 
 @streaming_blueprint.route('/stream/<media_type>/<int:tmdb_id>')
 def get_streaming_servers(media_type, tmdb_id):
-    """Get available streaming servers for a movie or TV show."""
-    try:
-        # Try Consumet API first (most reliable)
-        streams = fetch_consumet_streams(media_type, tmdb_id)
+    """Return available streaming embed URLs for a movie or TV show (JSON)."""
+    season = _parse_int(request.args.get('season', 1), 1)
+    episode = _parse_int(request.args.get('episode', 1), 1)
 
-        if streams:
-            return jsonify({
-                'success': True,
-                'streams': streams,
-                'media_type': media_type,
-                'tmdb_id': tmdb_id
-            })
+    media_info, error = _fetch_tmdb_media(media_type, tmdb_id)
+    if error:
+        status = 400 if "not configured" in error.lower() or "unsupported" in error.lower() else 404
+        return jsonify({'success': False, 'error': error}), status
 
-        # Fallback to direct embed links
-        streams = generate_embed_links(media_type, tmdb_id)
+    streams = _build_streams(media_info, season=season, episode=episode)
+    return jsonify({
+        'success': True,
+        'streams': streams,
+        'media_type': media_type,
+        'tmdb_id': tmdb_id,
+        'season': season if media_type == 'tv' else None,
+        'episode': episode if media_type == 'tv' else None,
+    })
 
-        return jsonify({
-            'success': True,
-            'streams': streams,
-            'media_type': media_type,
-            'tmdb_id': tmdb_id
-        })
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
 
 @streaming_blueprint.route('/stream/<media_type>/<int:tmdb_id>/<server>')
 def get_stream_embed(media_type, tmdb_id, server):
-    """Get embed URL for a specific streaming server."""
-    try:
-        # Get the server configuration
-        server_config = STREAMING_SERVERS.get(server)
-        if not server_config or not server_config.get('enabled'):
-            return jsonify({'success': False, 'error': 'Server not available'}), 404
+    """Return a single server embed URL (JSON)."""
+    season = _parse_int(request.args.get('season', 1), 1)
+    episode = _parse_int(request.args.get('episode', 1), 1)
 
-        # Generate embed URL based on server type
-        if server_config['type'] == 'api':
-            # For API-based servers, fetch the stream info
-            stream_info = fetch_stream_from_api(server, media_type, tmdb_id)
-            if stream_info:
-                return jsonify({
-                    'success': True,
-                    'embed_url': stream_info.get('url'),
-                    'server': server_config['name'],
-                    'quality': stream_info.get('quality', 'HD')
-                })
-        else:
-            # For embed-based servers, generate direct URL
-            embed_url = generate_embed_url(server, media_type, tmdb_id)
-            return jsonify({
-                'success': True,
-                'embed_url': embed_url,
-                'server': server_config['name']
-            })
+    media_info, error = _fetch_tmdb_media(media_type, tmdb_id)
+    if error:
+        status = 400 if "not configured" in error.lower() or "unsupported" in error.lower() else 404
+        return jsonify({'success': False, 'error': error}), status
 
-        return jsonify({'success': False, 'error': 'Could not generate stream'}), 404
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+    server_cfg = next((s for s in STREAMING_SERVERS if s['id'] == server), None)
+    if not server_cfg:
+        return jsonify({'success': False, 'error': 'Server not available'}), 404
+
+    pattern = server_cfg.get(media_type)
+    if not pattern:
+        return jsonify({'success': False, 'error': 'Server does not support this media type'}), 400
+
+    imdb_id = (media_info.get('imdb_id') or '').replace('tt', '')
+    url = pattern.format(tmdb_id=tmdb_id, imdb_id=imdb_id, season=season, episode=episode)
+    return jsonify({
+        'success': True,
+        'embed_url': url,
+        'server': server_cfg['name'],
+        'quality': 'HD',
+    })
+
 
 @streaming_blueprint.route('/watch/<media_type>/<int:tmdb_id>')
 def watch_page(media_type, tmdb_id):
     """Render the watch page with streaming options."""
-    try:
-        # Get media details
-        from src.blueprints.movies import TMDB_API_URL, TMDB_IMAGE_BASE_URL
-        import os
+    season = _parse_int(request.args.get('season', 1), 1)
+    episode = _parse_int(request.args.get('episode', 1), 1)
 
-        api_key = os.environ.get('TMDB_API_KEY')
+    media_info, error = _fetch_tmdb_media(media_type, tmdb_id)
+    if error:
+        return render_template('watch.html', error=error, media=None, streams=[],
+                               tmdb_image_base_url=TMDB_IMAGE_BASE_URL,
+                               streaming_servers=STREAMING_SERVERS,
+                               selected_season=season, selected_episode=episode)
 
-        # Fetch media details from TMDB
-        params = {'api_key': api_key, 'language': 'en-US'}
-        details_url = f"{TMDB_API_URL}/{media_type}/{tmdb_id}"
-        response = requests.get(details_url, params=params)
+    # Clamp season/episode for TV
+    if media_type == 'tv' and media_info.get('seasons'):
+        season_numbers = [s.get('season_number', 1) for s in media_info['seasons']]
+        if season not in season_numbers:
+            season = season_numbers[0]
+        selected = next((s for s in media_info['seasons'] if s.get('season_number') == season), None)
+        max_ep = (selected or {}).get('episode_count', 1) or 1
+        episode = _parse_int(episode, 1, min_value=1, max_value=max_ep)
 
-        if response.status_code == 200:
-            media_data = response.json()
-            media_info = {
-                'tmdb_id': tmdb_id,
-                'media_type': media_type,
-                'title': media_data.get('title') if media_type == 'movie' else media_data.get('name'),
-                'poster_path': media_data.get('poster_path'),
-                'backdrop_path': media_data.get('backdrop_path'),
-                'overview': media_data.get('overview'),
-                'release_date': media_data.get('release_date') if media_type == 'movie' else media_data.get('first_air_date'),
-                'vote_average': media_data.get('vote_average'),
-                'imdb_id': None
-            }
-
-            # Get IMDb ID
-            external_ids_url = f"{TMDB_API_URL}/{media_type}/{tmdb_id}/external_ids"
-            external_response = requests.get(external_ids_url, params={'api_key': api_key})
-            if external_response.status_code == 200:
-                media_info['imdb_id'] = external_response.json().get('imdb_id')
-
-            # Get available streaming servers
-            streams = fetch_consumet_streams(media_type, tmdb_id)
-            if not streams:
-                streams = generate_embed_links(media_type, tmdb_id)
-
-            return render_template('watch.html',
-                                 media=media_info,
-                                 streams=streams,
-                                 tmdb_image_base_url=TMDB_IMAGE_BASE_URL,
-                                 streaming_servers=STREAMING_SERVERS)
-
-        return render_template('watch.html', error="Media not found")
-    except Exception as e:
-        return render_template('watch.html', error=str(e))
-
-def fetch_consumet_streams(media_type, tmdb_id):
-    """Fetch streaming links from Consumet API."""
-    try:
-        # Consumet uses different endpoints for movies and anime
-        if media_type == 'movie':
-            endpoint = f"{CONSUMET_API}/movies/flixhq/info/{tmdb_id}"
-        elif media_type == 'tv':
-            endpoint = f"{CONSUMET_API}/movies/flixhq/info/{tmdb_id}"
-        else:
-            return []
-
-        response = requests.get(endpoint)
-        if response.status_code == 200:
-            data = response.json()
-            streams = []
-
-            # Extract streaming sources
-            if 'sources' in data:
-                for source in data['sources']:
-                    streams.append({
-                        'server': 'flixhq',
-                        'name': 'FlixHQ',
-                        'url': source.get('url'),
-                        'quality': source.get('quality', 'HD'),
-                        'is_m3u8': source.get('isM3U8', False),
-                        'type': 'direct'
-                    })
-
-            # Also try other Consumet providers
-            for provider in ['fmovies', 'vidcloud']:
-                try:
-                    provider_endpoint = f"{CONSUMET_API}/movies/{provider}/info/{tmdb_id}"
-                    provider_response = requests.get(provider_endpoint)
-                    if provider_response.status_code == 200:
-                        provider_data = provider_response.json()
-                        if 'sources' in provider_data:
-                            for source in provider_data['sources']:
-                                streams.append({
-                                    'server': provider,
-                                    'name': provider.upper(),
-                                    'url': source.get('url'),
-                                    'quality': source.get('quality', 'HD'),
-                                    'is_m3u8': source.get('isM3U8', False),
-                                    'type': 'direct'
-                                })
-                except:
-                    continue
-
-            return streams
-
-        return []
-    except Exception as e:
-        print(f"Error fetching Consumet streams: {e}")
-        return []
-
-def fetch_stream_from_api(server, media_type, tmdb_id):
-    """Fetch stream info from a specific API server."""
-    try:
-        server_config = STREAMING_SERVERS.get(server)
-        if not server_config:
-            return None
-
-        # For Consumet-based APIs
-        if 'consumet' in server_config.get('api', ''):
-            if media_type == 'movie':
-                endpoint = f"{server_config['api']}/info/{tmdb_id}"
-            else:
-                endpoint = f"{server_config['api']}/info/{tmdb_id}"
-
-            response = requests.get(endpoint)
-            if response.status_code == 200:
-                data = response.json()
-                if 'sources' in data and data['sources']:
-                    # Return the first available source
-                    return {
-                        'url': data['sources'][0].get('url'),
-                        'quality': data['sources'][0].get('quality', 'HD')
-                    }
-
-        return None
-    except Exception as e:
-        print(f"Error fetching from {server}: {e}")
-        return None
-
-def generate_embed_links(media_type, tmdb_id):
-    """Generate direct embed links for various streaming services."""
-    streams = []
-
-    # Get IMDb ID from TMDB (we'll need to fetch it)
-    try:
-        api_key = os.environ.get('TMDB_API_KEY')
-        from src.blueprints.movies import TMDB_API_URL
-
-        external_ids_url = f"{TMDB_API_URL}/{media_type}/{tmdb_id}/external_ids"
-        params = {'api_key': api_key}
-        response = requests.get(external_ids_url, params=params)
-
-        if response.status_code == 200:
-            imdb_id = response.json().get('imdb_id', '').replace('tt', '')
-
-            # Generate embed links for various services
-            embed_services = [
-                {
-                    'server': 'vidsrc',
-                    'name': 'VidSrc',
-                    'url': f'https://vidsrc.xyz/embed/movie/{tmdb_id}',
-                    'type': 'embed'
-                },
-                {
-                    'server': '2embed',
-                    'name': '2Embed',
-                    'url': f'https://www.2embed.to/embed/{tmdb_id}?z={imdb_id}',
-                    'type': 'embed'
-                },
-                {
-                    'server': 'superembed',
-                    'name': 'SuperEmbed',
-                    'url': f'https://multiembed.mov/direct.php?video_id={imdb_id}&tmdb={tmdb_id}',
-                    'type': 'embed'
-                },
-                {
-                    'server': 'embedme',
-                    'name': 'EmbedMe',
-                    'url': f'https://embedme.to/movie/{tmdb_id}',
-                    'type': 'embed'
-                },
-                {
-                    'server': 'streamtape',
-                    'name': 'StreamTape',
-                    'url': f'https://streamtape.com/e/{imdb_id}',
-                    'type': 'embed'
-                }
-            ]
-
-            streams.extend(embed_services)
-    except Exception as e:
-        print(f"Error generating embed links: {e}")
-
-    return streams
-
-def generate_embed_url(server, media_type, tmdb_id):
-    """Generate a direct embed URL for a specific server."""
-    try:
-        api_key = os.environ.get('TMDB_API_KEY')
-        from src.blueprints.movies import TMDB_API_URL
-
-        # Get IMDb ID
-        imdb_id = ''
-        try:
-            external_ids_url = f"{TMDB_API_URL}/{media_type}/{tmdb_id}/external_ids"
-            params = {'api_key': api_key}
-            response = requests.get(external_ids_url, params=params)
-            if response.status_code == 200:
-                imdb_id = response.json().get('imdb_id', '').replace('tt', '')
-        except:
-            pass
-
-        # Server-specific URL patterns
-        if server == 'vidsrc':
-            return f'https://vidsrc.xyz/embed/movie/{tmdb_id}'
-        elif server == '2embed':
-            return f'https://www.2embed.to/embed/{tmdb_id}?z={imdb_id}'
-        elif server == 'superembed':
-            return f'https://multiembed.mov/direct.php?video_id={imdb_id}&tmdb={tmdb_id}'
-        elif server == 'flixhq':
-            return f'https://flixhq.to/movie/watch-{tmdb_id}'
-        elif server == 'fmovies':
-            return f'https://fmovies.to/movie/{imdb_id}'
-        elif server == 'gogoanime':
-            return f'https://gogoanime.to/watch/{tmdb_id}'
-        else:
-            return None
-    except Exception as e:
-        print(f"Error generating embed URL: {e}")
-        return None
+    streams = _build_streams(media_info, season=season, episode=episode)
+    return render_template(
+        'watch.html',
+        media=media_info,
+        streams=streams,
+        tmdb_image_base_url=TMDB_IMAGE_BASE_URL,
+        streaming_servers=STREAMING_SERVERS,
+        selected_season=season,
+        selected_episode=episode,
+    )

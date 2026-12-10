@@ -1,118 +1,143 @@
 {% extends "base.html" %}
+{% block title %}{{ media.title if media else 'Details' }} - NewWave{% endblock %}
 
 {% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6">
 
-<div class="max-w-7xl mx-auto px-6 pb-12">
-
-    <!-- Back button -->
-    <a href="/" class="inline-flex items-center gap-2 text-[var(--muted)] hover:text-[var(--fg)] transition-colors mb-6">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="19" y1="12" x2="5" y2="12"></line>
-            <polyline points="12 19 5 12 12 5"></polyline>
-        </svg>
-        Back to Home
+    <a href="/" class="inline-flex items-center gap-2 text-[var(--muted)] hover:text-[var(--fg)] transition-colors mb-6 text-sm">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        Back to browse
     </a>
 
-    <!-- Media Details -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 fade-in section-delay-1">
-
-        <!-- Poster -->
-        <div class="lg:col-span-1">
-            <img src="{{ tmdb_image_base_url }}/w500{{ media.poster_path }}"
-                 alt="{{ media.title }}"
-                 class="w-full rounded-lg shadow-2xl"
-                 onerror="this.src='https://via.placeholder.com/400x600?text=No+Poster'">
-        </div>
-
-        <!-- Info -->
-        <div class="lg:col-span-2">
-            <div class="flex items-center gap-4 mb-4">
-                <h1 class="text-4xl font-bold">{{ media.title }}</h1>
-                <span class="bg-[var(--accent)]/20 text-[var(--accent)] px-3 py-1 rounded-full text-sm font-medium">
-                    {{ media.media_type | capitalize }}
-                </span>
-            </div>
-
-            <div class="flex items-center gap-6 mb-6 text-[var(--muted)]">
-                <span class="flex items-center gap-1">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                    </svg>
-                    {{ media.vote_average | round(1) }}/10
-                </span>
-                <span>{{ media.release_date or media.first_air_date }}</span>
-                <span>{{ media.vote_count }} votes</span>
-                {% if media.imdb_id %}
-                <a href="https://www.imdb.com/title/{{ media.imdb_id }}/"
-                   target="_blank"
-                   class="text-[var(--accent)] hover:underline">
-                    IMDb
-                </a>
-                {% endif %}
-            </div>
-
-            <!-- Watch Now Button -->
-            <div class="mb-6">
-                <a href="{{ url_for('streaming.watch_page', media_type=media.media_type, tmdb_id=media.tmdb_id) }}"
-                   class="inline-flex items-center gap-2 bg-[var(--accent)] text-white px-6 py-3 rounded-lg font-medium hover:bg-[var(--accent)]/90 transition-colors">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M8 5v14l11-7z"/>
-                    </svg>
-                    Watch Now
-                </a>
-                <span class="ml-3 text-sm text-[var(--muted)]">Available on multiple servers</span>
-            </div>
-
-            <!-- Quick Stream Options -->
-            <div class="mb-6">
-                <h3 class="text-lg font-medium mb-3">Quick Stream Options</h3>
-                <div class="flex flex-wrap gap-2">
-                    <a href="https://vidsrc.xyz/embed/movie/{{ media.tmdb_id }}"
-                       target="_blank"
-                       class="inline-flex items-center gap-1 bg-[var(--card)] border border-[var(--border)] px-3 py-1 rounded-lg text-sm hover:border-[var(--accent)] transition-colors">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M8 5v14l11-7z"/>
-                        </svg>
-                        VidSrc
-                    </a>
-                    <a href="https://www.2embed.to/embed/{{ media.tmdb_id }}?z={{ media.imdb_id | replace('tt', '') if media.imdb_id else '' }}"
-                       target="_blank"
-                       class="inline-flex items-center gap-1 bg-[var(--card)] border border-[var(--border)] px-3 py-1 rounded-lg text-sm hover:border-[var(--accent)] transition-colors">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M8 5v14l11-7z"/>
-                        </svg>
-                        2Embed
-                    </a>
-                    <a href="https://flixhq.to/movie/watch-{{ media.tmdb_id }}"
-                       target="_blank"
-                       class="inline-flex items-center gap-1 bg-[var(--card)] border border-[var(--border)] px-3 py-1 rounded-lg text-sm hover:border-[var(--accent)] transition-colors">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M8 5v14l11-7z"/>
-                        </svg>
-                        FlixHQ
-                    </a>
-                </div>
-            </div>
-
-            <h2 class="text-xl font-semibold mb-3">Overview</h2>
-            <p class="text-[var(--muted)] leading-relaxed">{{ media.overview or 'No overview available.' }}</p>
-
-            {% if media.media_type == 'tv' and media.seasons %}
-            <div class="mt-8">
-                <h2 class="text-xl font-semibold mb-4">Seasons ({{ media.seasons | length }})</h2>
-                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                    {% for season in media.seasons %}
-                    <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3">
-                        <p class="font-medium">Season {{ season.season_number }}</p>
-                        <p class="text-sm text-[var(--muted)]">{{ season.episode_count }} episodes</p>
-                    </div>
-                    {% endfor %}
-                </div>
-            </div>
-            {% endif %}
-        </div>
+    {% if error %}
+    <div class="mb-8 p-4 rounded-xl border border-red-500/30 bg-red-500/10 text-red-200">
+        <p class="font-medium">Could not load details</p>
+        <p class="text-sm opacity-90 mt-1">{{ error }}</p>
     </div>
+    {% endif %}
 
+    {% if media %}
+    <section class="panel overflow-hidden mb-8 fade-in section-delay-1">
+        <div class="p-5 sm:p-8 lg:p-10">
+            <div class="grid grid-cols-1 md:grid-cols-[280px_1fr] lg:grid-cols-[340px_1fr] gap-8 lg:gap-10 items-start">
+                <!-- Poster -->
+                <div class="mx-auto md:mx-0 w-full max-w-[340px]">
+                    <div class="rounded-2xl overflow-hidden border border-[var(--border)] shadow-2xl bg-[var(--bg-secondary)]">
+                        <img src="{{ tmdb_image_base_url }}/w500{{ media.poster_path }}"
+                             alt="{{ media.title }}"
+                             class="w-full h-auto block"
+                             onerror="this.src='https://via.placeholder.com/500x750/1a1a24/9a9ab0?text=No+Poster'; this.onerror=null;">
+                    </div>
+                </div>
+
+                <!-- Info -->
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-3 mb-4">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide" style="background:rgba(255,45,149,0.14); color:var(--accent); border:1px solid rgba(255,45,149,0.25);">
+                            {{ media.media_type }}
+                        </span>
+                        {% if media.release_date %}
+                        <span class="text-sm text-[var(--muted)]">{{ media.release_date[:4] }}</span>
+                        {% endif %}
+                    </div>
+
+                    <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight mb-4">{{ media.title }}</h1>
+
+                    <div class="flex flex-wrap items-center gap-3 sm:gap-5 mb-6 text-sm">
+                        <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border)]">
+                            <span style="color:#fbbf24;">★</span>
+                            <span class="font-semibold">{{ media.vote_average | round(1) if media.vote_average else 'N/A' }}</span>
+                            <span class="text-[var(--muted)]">/ 10</span>
+                        </span>
+                        {% if media.vote_count %}
+                        <span class="text-[var(--muted)]">{{ media.vote_count }} votes</span>
+                        {% endif %}
+                        {% if media.release_date %}
+                        <span class="text-[var(--muted)]">{{ media.release_date }}</span>
+                        {% endif %}
+                        {% if media.imdb_id %}
+                        <a href="https://www.imdb.com/title/{{ media.imdb_id }}/" target="_blank" rel="noopener noreferrer" class="text-[var(--accent)] hover:underline">IMDb ↗</a>
+                        {% endif %}
+                    </div>
+
+                    <div class="flex flex-wrap gap-3 mb-8">
+                        <a href="{{ url_for('streaming.watch_page', media_type=media.media_type, tmdb_id=media.tmdb_id) }}"
+                           class="btn-primary">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                            Watch now
+                        </a>
+                        <a href="#quick-servers" class="btn-secondary">Quick servers</a>
+                    </div>
+
+                    <div class="mb-8">
+                        <h2 class="text-lg font-semibold mb-2">Overview</h2>
+                        <p class="text-[var(--muted)] leading-relaxed text-[15px] sm:text-base">{{ media.overview or 'No overview available.' }}</p>
+                    </div>
+
+                    <!-- Quick Stream Options -->
+                    <div id="quick-servers">
+                        <div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
+                            <h3 class="text-lg font-semibold">Quick stream options</h3>
+                            <span class="text-xs text-[var(--muted)]">Opens in a new tab</span>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <a href="https://vidsrc.to/embed/{{ 'movie' if media.media_type == 'movie' else 'tv' }}/{{ media.tmdb_id }}{% if media.media_type == 'tv' %}/1/1{% endif %}"
+                               target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-2 bg-[var(--bg-secondary)] border border-[var(--border)] px-3.5 py-2.5 rounded-xl text-sm hover:border-[var(--accent)] hover:text-[var(--fg)] transition-colors">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent)"><path d="M8 5v14l11-7z"/></svg>
+                                VidSrc.to
+                            </a>
+                            <a href="https://vidsrc-embed.ru/embed/{{ 'movie' if media.media_type == 'movie' else 'tv' }}/{{ media.tmdb_id }}{% if media.media_type == 'tv' %}-1-1{% endif %}"
+                               target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-2 bg-[var(--bg-secondary)] border border-[var(--border)] px-3.5 py-2.5 rounded-xl text-sm hover:border-[var(--accent)] hover:text-[var(--fg)] transition-colors">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent)"><path d="M8 5v14l11-7z"/></svg>
+                                VidSrc Embed
+                            </a>
+                            <a href="https://player.videasy.net/{{ 'movie' if media.media_type == 'movie' else 'tv' }}/{{ media.tmdb_id }}{% if media.media_type == 'tv' %}/1/1{% endif %}"
+                               target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-2 bg-[var(--bg-secondary)] border border-[var(--border)] px-3.5 py-2.5 rounded-xl text-sm hover:border-[var(--accent)] hover:text-[var(--fg)] transition-colors">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent)"><path d="M8 5v14l11-7z"/></svg>
+                                Videasy
+                            </a>
+                            <a href="https://www.2embed.cc/{% if media.media_type == 'movie' %}embed/{{ media.tmdb_id }}{% else %}embedtv/{{ media.tmdb_id }}&s=1&e=1{% endif %}"
+                               target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-2 bg-[var(--bg-secondary)] border border-[var(--border)] px-3.5 py-2.5 rounded-xl text-sm hover:border-[var(--accent)] hover:text-[var(--fg)] transition-colors">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent)"><path d="M8 5v14l11-7z"/></svg>
+                                2Embed
+                            </a>
+                        </div>
+                        <p class="text-xs text-[var(--muted)] mt-3">Third-party embeds can change or go down. For TV shows, use the Watch page to pick season/episode.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {% if media.media_type == 'tv' and media.seasons %}
+    <section class="fade-in section-delay-2">
+        <div class="flex items-end justify-between gap-3 mb-5 flex-wrap">
+            <div>
+                <h2 class="section-title">Seasons</h2>
+                <p class="section-sub">{{ media.seasons | length }} season{{ 's' if media.seasons|length != 1 else '' }} available. Pick an episode on the watch page.</p>
+            </div>
+            <a href="{{ url_for('streaming.watch_page', media_type=media.media_type, tmdb_id=media.tmdb_id) }}" class="btn-secondary">Open watch page</a>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {% for season in media.seasons %}
+            <a href="{{ url_for('streaming.watch_page', media_type=media.media_type, tmdb_id=media.tmdb_id, season=season.season_number, episode=1) }}"
+               class="panel p-4 hover:border-[var(--border-light)] transition-colors block">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-[var(--accent)] uppercase tracking-wide">Season</span>
+                    <span class="text-xs text-[var(--muted)]">S{{ season.season_number }}</span>
+                </div>
+                <p class="text-2xl font-bold mb-1">{{ season.season_number }}</p>
+                <p class="text-sm text-[var(--muted)]">{{ season.episode_count }} episode{{ 's' if season.episode_count != 1 else '' }}</p>
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% endif %}
 </div>
-
 {% endblock %}

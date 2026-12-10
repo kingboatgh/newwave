@@ -1,8 +1,8 @@
 import os
 from dotenv import load_dotenv
 
-# Load environment variables from .env file
-load_dotenv()
+# Load environment variables from .env file (explicit path so it works regardless of cwd)
+load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 
 from flask import Flask
 
