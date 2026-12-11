@@ -1,0 +1,3 @@
+- Run the Flask application using `bash devserver.sh` or `python3 main.py`.
+- Configure the `TMDB_API_KEY` and other variables in a `.env` file based on `.env.example`.
+- Keep `STREAMING_SERVERS` in `config/streaming_config.py` in sync with `src/blueprints/streaming.py`.
